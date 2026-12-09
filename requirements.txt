@@ -1,0 +1,46 @@
+# ---------------------------------------------------------------------------------------------
+# requirements.txt  -  venv "sara_genai"  (Python 3.12; 3.11 also works, 3.10 does NOT)
+# Target machine: Ubuntu, NVIDIA RTX 4000 Ada (20 GB), driver 595 / CUDA 13.2 (runs the cu126 wheels below)
+#
+# STEP 1 - install PyTorch with CUDA FIRST (not in this file, it needs the PyTorch index):
+#   pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu126
+# STEP 2 - then:
+#   pip install -r requirements.txt
+# ---------------------------------------------------------------------------------------------
+
+# diffusion / LLM stack (tested together; diffusers 0.42 works with transformers 5.x)
+diffusers==0.42.1
+transformers==5.22.1
+peft==0.21.2
+accelerate==1.2.1
+huggingface_hub>=1.32,<3.0
+safetensors>=0.4.3
+
+# vision models + metrics
+timm==1.0.31
+torchmetrics[image]==1.9.0
+torch-fidelity==0.3.0
+
+# classical ML / outlier detection (modes, CBLOF, one-class SVM, proxy evaluator)
+scikit-learn>=1.5
+pyod>=2.0
+scipy>=1.13
+
+# data + plotting
+numpy>=1.26
+pandas>=2.2
+pillow>=10.3
+opencv-python>=4.10
+matplotlib>=3.9
+seaborn>=0.13
+tqdm>=4.66
+
+# downloads
+gdown>=5.2              # Google-Drive LANet checkpoints
+
+# notebook kernel for VS Code
+ipykernel>=6.29
+ipywidgets>=8.1
+
+# optional: only if AGENT_BACKEND = "openai" in notebook 2
+# openai>=1.40
