@@ -18,11 +18,6 @@ AgMA-Diff separates the effect of *synthetic image content* from the effect of *
 | `requirements.txt` | Python environment. |
 | `README.md` | This file. |
 
-> TODO before publishing: add the notebooks that produce the baselines (see below) and rename them here.
-> - `01_...ipynb`: data split, preprocessing, ECC-DM synthetic pool generation, LANet baseline
-> - `03_...ipynb` / `04_...ipynb`: oversampling, ECC-DM (with/without filter), MPM-only
-
-The baselines in Table I (LANet, Oversampling, ECC-DM, ECC-DM filter) and the "MPM only" row in Table III are trained in the earlier notebooks. The main notebook loads their cached results, so they are not retrained.
 
 ## Setup
 
