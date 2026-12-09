@@ -1,2 +1,94 @@
-# AgMA-Diff-Agentic-Mass-Aware-Diffusion-Augmentation-for-Imbalanced-Diabetic-Retinopathy-Grading.
-Agentic mass-aware diffusion augmentation for imbalanced diabetic retinopathy grading: mass-preserving mixing, class-mass controller with roll-back, and held-out calibration (DDR, LANet).
+# AgMA-Diff: Agentic Mass-Aware Diffusion Augmentation for Imbalanced Diabetic Retinopathy Grading
+
+Code for the paper **"AgMA-Diff: Agentic Mass-Aware Diffusion Augmentation for Imbalanced Diabetic Retinopathy Grading"** (Sara Gul, Dr. Akhtar Jamil, FAST NUCES, Islamabad).
+
+AgMA-Diff separates the effect of *synthetic image content* from the effect of *class balance* in diffusion-based augmentation for DR grading. It has three parts:
+
+1. **Class-conditioned synthesis**: Stable Diffusion 1.5 + LoRA (rank 8), one adapter each for Mild and Severe. We re-implement the ECC generator of Zhang et al. (MICCAI 2025).
+2. **Mass-preserving mixing (MPM) + agentic class-mass controller**: synthetic images share the batch mass of their grade, so adding them does not change the share of any grade. A lightweight observe-plan-act-reflect controller updates the class-mass vector after every epoch from held-out per-grade recall and QWK, and rolls back if the objective drops. It is rule-based (multiplicative weights); no LLM is used.
+3. **Held-out decision calibration**: per-grade logit offsets fitted on the held-out set, applied identically to all methods.
+
+**Headline result (DDR test set, LANet-VGG16-bn, 3 seeds):** balanced accuracy 71.45 ± 0.74 (raw) / 71.18 ± 1.11 (calibrated), vs 65.73 ± 2.49 for LANet.
+
+## Repository contents
+
+| File | Purpose |
+|---|---|
+| `06_AgMA_Diff_v5_agentic_local.ipynb` | **Main notebook.** Runs AgMA-Diff, the agent-only ablation, held-out calibration, the paired bootstrap, and produces the comparison tables and figures (Tables I-III, Figs. 6-10). |
+| `requirements.txt` | Python environment. |
+| `README.md` | This file. |
+
+> TODO before publishing: add the notebooks that produce the baselines (see below) and rename them here.
+> - `01_...ipynb`: data split, preprocessing, ECC-DM synthetic pool generation, LANet baseline
+> - `03_...ipynb` / `04_...ipynb`: oversampling, ECC-DM (with/without filter), MPM-only
+
+The baselines in Table I (LANet, Oversampling, ECC-DM, ECC-DM filter) and the "MPM only" row in Table III are trained in the earlier notebooks. The main notebook loads their cached results, so they are not retrained.
+
+## Setup
+
+Tested with Python 3.12, Ubuntu, one NVIDIA RTX 4000 Ada (20 GB).
+
+```bash
+python -m venv sara_genai && source sara_genai/bin/activate
+pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu126
+pip install -r requirements.txt
+```
+
+## Data
+
+Download the **DDR** dataset (13,673 fundus images, 147 hospitals; [DDR-dataset](https://github.com/nkicsl/DDR-dataset)) and place it under `PROJECT_ROOT/data`.
+
+- The official train/val/test split is used after removing ungradable images (label 5), giving 6,260 / 2,503 / 3,759 images.
+- A balanced 235-image subset (47 per grade) of the validation split is used only for checkpoint selection.
+- The test set is used only for the final evaluation.
+- Preprocessing: black-border removal, resize to 640 px, pad to 640x640, JPEG quality 95.
+
+This also uses the official LANet code and the ECC-DM code from the base paper. The notebook clones them automatically.
+
+## Reproducing the results
+
+1. Open the notebook in VS Code or Jupyter and select the `sara_genai` kernel.
+2. Set `PROJECT_ROOT` (and keep `PROFILE` the same as in the earlier notebooks).
+3. Run all cells. Every stage is resumable from its last checkpoint.
+
+Settings: LANet-VGG16-bn (ImageNet pretrained), SGD (momentum 0.9, weight decay 1e-5), lr 1e-3 with polynomial decay, batch size 26, 20 epochs, seeds 0, 1, 2. Agent: eta = 1, mass bounds [0.08, 0.40], warm-up 2 epochs, frozen for the last 3 epochs, roll-back tolerance 0.02. Calibration: offsets in [-2, 2], step 0.1, 4 sweeps, objective (B.Acc + QWK)/2.
+
+Approximate cost: about 2.6 min per epoch, so about 5 h for the 6 AgMA-Diff runs (3 seeds x {AgMA-Diff, agent-only}) on the GPU above.
+
+Outputs go to `PROJECT_ROOT/outputs/agma/`:
+
+- `results_v5/comparison_table_v5.csv` (Tables I and III)
+- `results_v5/significance_v5.csv` (Table II)
+- `figures_v5/` (class-mass trajectories, held-out curves, confusion matrices, comparison plot)
+
+## Results (DDR test set, mean ± SD over 3 seeds)
+
+| Method | B.Acc | QWK | Acc |
+|---|---|---|---|
+| LANet | 65.73 ± 2.49 | 80.79 ± 2.82 | 79.36 ± 1.55 |
+| Oversampling | 69.61 ± 1.59 | 79.73 ± 0.59 | 74.73 ± 2.17 |
+| ECC-DM (1 seed) | 70.88 | 80.50 | 74.86 |
+| **AgMA-Diff (raw)** | **71.45 ± 0.74** | **82.72 ± 1.37** | 78.44 ± 1.78 |
+| AgMA-Diff (calibrated) | 71.18 ± 1.11 | 81.95 ± 0.88 | 77.83 ± 1.40 |
+
+Paired bootstrap (2,000 resamples of the test images) vs LANet: +5.45 B.Acc points, 95% CI [3.84, 7.04], p < 0.001. Full tables are in the paper.
+
+## Notes
+
+- ECC-DM rows use a single seed because of the generation and training cost.
+- The synthetic pool is not redistributed. It is regenerated by the notebook (1,000 Mild + 1,000 Severe images).
+- DDR is subject to its own license; please obtain it from the original authors.
+
+## Citation
+
+```bibtex
+@article{gul2026agmadiff,
+  title  = {AgMA-Diff: Agentic Mass-Aware Diffusion Augmentation for Imbalanced Diabetic Retinopathy Grading},
+  author = {Gul, Sara and Jamil, Akhtar},
+  year   = {2026}
+}
+```
+
+## Acknowledgements
+
+Built on the official LANet code and the ECC-DM code of Zhang et al. (MICCAI 2025), and on the public DDR dataset.
